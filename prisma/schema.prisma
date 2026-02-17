@@ -1,0 +1,162 @@
+generator client {
+  provider = "prisma-client-js"
+  engineType = "library"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  password      String
+  role          String    // "SELLER", "EXPERT", "INSURER", "PUBLIC"
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  artifactsOwned Artifact[] @relation("Owner")
+  bids           Bid[]
+  certificates   Certificate[]
+  policies       InsurancePolicy[]
+  
+  provenanceFrom Provenance[] @relation("ProvenanceFrom")
+  provenanceTo   Provenance[] @relation("ProvenanceTo")
+}
+
+model Artifact {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  creator     String?
+  year        Int?
+  imageUrl    String?
+  status      String   @default("DRAFT") // DRAFT, PENDING_VERIFICATION, VERIFIED, LISTED, SOLD
+
+  ownerId     String
+  owner       User     @relation("Owner", fields: [ownerId], references: [id])
+  
+  bids        Bid[]
+  certificate Certificate?
+  
+  medium          String?
+  dimensions      String?
+  provenance      String?
+  conditionReport String?
+  storageEnv      String?
+  expertNotes     String?
+  
+  // Storytelling Fields
+  narrative       String? // @db.Text in postgres, but sqlite doesn't need specific annotation usually, String is fine
+  period          String?
+  culture         String?
+  
+  images          ArtifactImage[]
+  documents       ArtifactDocument[]
+  
+  policies        InsurancePolicy[]
+  valuations      Valuation[]
+  provenanceHistory Provenance[]
+
+  currentBid  Float?
+  lastSalePrice Float?
+  currentValuation Float?
+  
+  // Auction Fields
+  auctionStart    DateTime?
+  auctionEnd      DateTime?
+  minBid          Float?
+  isAuctionActive Boolean @default(false)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Provenance {
+  id          String   @id @default(cuid())
+  date        DateTime @default(now())
+  type        String   // "INITIAL", "AUCTION", "TRANSFER"
+  price       Float?
+  
+  fromId      String?
+  from        User?    @relation("ProvenanceFrom", fields: [fromId], references: [id])
+  
+  toId        String
+  to          User     @relation("ProvenanceTo", fields: [toId], references: [id])
+  
+  artifactId  String
+  artifact    Artifact @relation(fields: [artifactId], references: [id])
+}
+
+model Bid {
+  id         String   @id @default(cuid())
+  amount     Float
+  bidTime    DateTime @default(now())
+  
+  bidderId   String
+  bidder     User     @relation(fields: [bidderId], references: [id])
+  
+  artifactId String
+  artifact   Artifact @relation(fields: [artifactId], references: [id])
+}
+
+model Certificate {
+  id          String   @id @default(cuid())
+  issuedAt    DateTime @default(now())
+  expiryDate  DateTime?
+  notes       String?
+  
+  authenticityScore Int
+  healthScore       Int
+  qualityGrade      String
+  
+  verifierId  String
+  verifier    User     @relation(fields: [verifierId], references: [id])
+  
+  artifactId  String   @unique
+  artifact    Artifact @relation(fields: [artifactId], references: [id])
+}
+
+model InsurancePolicy {
+  id             String   @id @default(cuid())
+  policyNumber   String   @unique
+  coverageAmount Float
+  premium        Float
+  startDate      DateTime
+  endDate        DateTime
+  riskCategory   String   // "Low", "Medium", "High"
+  status         String   @default("ACTIVE") // ACTIVE, CLAIMED, EXPIRED
+
+  insurerId      String
+  insurer        User     @relation(fields: [insurerId], references: [id])
+
+  lastReminderSentAt DateTime?
+  
+  artifactId     String
+  artifact       Artifact @relation(fields: [artifactId], references: [id])
+}
+
+model Valuation {
+  id          String   @id @default(cuid())
+  amount      Float
+  date        DateTime @default(now())
+  reason      String   // "CERTIFICATION_UPDATE", "INSURANCE_UPDATE", "SALE", "INITIAL_APPRAISAL"
+  
+  artifactId  String
+  artifact    Artifact @relation(fields: [artifactId], references: [id])
+}
+
+model ArtifactImage {
+  id         String   @id @default(cuid())
+  url        String
+  artifactId String
+  artifact   Artifact @relation(fields: [artifactId], references: [id])
+}
+
+model ArtifactDocument {
+  id         String   @id @default(cuid())
+  url        String
+  artifactId String
+  artifact   Artifact @relation(fields: [artifactId], references: [id])
+}
